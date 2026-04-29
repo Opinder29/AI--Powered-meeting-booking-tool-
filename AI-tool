@@ -1,0 +1,91 @@
+# build it for b2beematch 
+
+
+var SENDER_NAME = "Opinder";
+var CAL_LINK = "https://cal.com/opinderjeet-kaur-egm3dd/30min";
+var COMPANY = "B2BeeMatch";
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu("SIAL Meetings")
+    .addItem("Setup sheet", "setupSheet")
+    .addItem("Send all emails", "sendAllEmails")
+    .addItem("Clear statuses", "clearStatuses")
+    .addToUi();
+}
+
+function setupSheet() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  sheet.setName("SIAL Contacts");
+  var headers = ["Name", "Company", "Title", "Email", "Status"];
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  var h = sheet.getRange(1, 1, 1, headers.length);
+  h.setBackground("#0D1F4E");
+  h.setFontColor("#FFFFFF");
+  h.setFontWeight("bold");
+  sheet.setColumnWidth(1, 160);
+  sheet.setColumnWidth(2, 180);
+  sheet.setColumnWidth(3, 180);
+  sheet.setColumnWidth(4, 220);
+  sheet.setColumnWidth(5, 120);
+  SpreadsheetApp.getUi().alert("Sheet ready! Add your SIAL contacts then click SIAL Meetings > Send all emails.");
+}
+
+function sendAllEmails() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) {
+    SpreadsheetApp.getUi().alert("No contacts found.");
+    return;
+  }
+  var ui = SpreadsheetApp.getUi();
+  var confirm = ui.alert("Send emails?", "This will send emails to all contacts. Continue?", ui.ButtonSet.YES_NO);
+  if (confirm !== ui.Button.YES) return;
+  var sent = 0, skipped = 0, failed = 0;
+  for (var row = 2; row <= lastRow; row++) {
+    var name = sheet.getRange(row, 1).getValue();
+    var company = sheet.getRange(row, 2).getValue();
+    var title = sheet.getRange(row, 3).getValue();
+    var email = sheet.getRange(row, 4).getValue();
+    var status = sheet.getRange(row, 5).getValue();
+    if (!name || !email || status === "Sent") { skipped++; continue; }
+    var subject = "Meeting at SIAL — " + COMPANY;
+    var body = buildEmail(name, company, title);
+    try {
+      GmailApp.sendEmail(email, subject, body, { name: SENDER_NAME + " — " + COMPANY });
+      sheet.getRange(row, 5).setValue("Sent");
+      sheet.getRange(row, 5).setBackground("#D1FAE5");
+      sheet.getRange(row, 5).setFontColor("#065F46");
+      sent++;
+    } catch(e) {
+      sheet.getRange(row, 5).setValue("Failed");
+      sheet.getRange(row, 5).setBackground("#FEE2E2");
+      failed++;
+    }
+    Utilities.sleep(500);
+  }
+  SpreadsheetApp.flush();
+  ui.alert("Done!", "Sent: " + sent + " | Skipped: " + skipped + " | Failed: " + failed, ui.ButtonSet.OK);
+}
+
+function buildEmail(name, company, title) {
+  var firstName = name.split(" ")[0];
+  return "Hi " + firstName + ",\n\n"
+    + "I hope this finds you well. My name is " + SENDER_NAME + " and I'm the CEO of " + COMPANY
+    + ", a B2B matchmaking platform that connects food buyers and suppliers globally.\n\n"
+    + "I came across " + (company || "your company") + " and believe there's a great opportunity for us to connect at SIAL. "
+    + "I'd love to schedule a quick 20-minute meeting to explore how we can work together.\n\n"
+    + "You can book a time that works for you here: " + CAL_LINK + "\n\n"
+    + "Looking forward to meeting you at SIAL!\n\n"
+    + "Best regards,\n"
+    + SENDER_NAME + "\n"
+    + "CEO, " + COMPANY;
+}
+
+function clearStatuses() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  for (var row = 2; row <= sheet.getLastRow(); row++) {
+    sheet.getRange(row, 5).setValue("").setBackground("#FFFFFF").setFontColor("#000000");
+  }
+  SpreadsheetApp.getUi().alert("Cleared!");
+}
